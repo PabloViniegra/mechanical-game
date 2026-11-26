@@ -10,7 +10,10 @@ test('sin datos guardados se usan las opciones por defecto', () => {
 });
 
 test('conserva las opciones válidas y descarta las desconocidas', () => {
-  const saved = { music: 0, sfx: 3, muted: true, shake: false, crt: false, stats: false, guided: true, difficulty: 'pesadilla' };
+  const saved = {
+    music: 0, sfx: 3, muted: true, shake: false, crt: false, stats: false, guided: true, strictAccents: true,
+    difficulty: 'pesadilla',
+  };
   assert.deepEqual(sanitizeSettings({ ...saved, extra: 1 }), saved);
 });
 

@@ -1,7 +1,7 @@
 import { ZOMBIE_TYPES, PHRASES } from '../data/config.js';
 import { ZOMBIE_ART, spriteSize } from '../data/art.js';
 import { view, laneY } from './view.js';
-import { fold, pick } from './utils.js';
+import { fold, normalizeStrict, pick } from './utils.js';
 
 // Caja de colisión de cada tipo, igual al tamaño de su sprite.
 const SIZE = Object.fromEntries(
@@ -49,6 +49,7 @@ export function createZombie(kind, word, speed) {
     h: SIZE[kind].h,
     word,
     folded: fold(word),
+    strict: normalizeStrict(word),
     typed: 0,
     keyed: 0, // letras tecleadas por el jugador, no arrancadas
     x: view.spawnX,
@@ -58,6 +59,7 @@ export function createZombie(kind, word, speed) {
     hit: 0,
     shake: 0,
     shiftT: ZOMBIE_TYPES[kind].shift ?? 0,
+    summonT: ZOMBIE_TYPES[kind].summon ?? 0,
     masked: Boolean(ZOMBIE_TYPES[kind].masked),
     dead: false,
     deathT: 0,

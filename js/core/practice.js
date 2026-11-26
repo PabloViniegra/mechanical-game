@@ -1,8 +1,8 @@
-import { fold } from './utils.js';
+import { matchKey } from './utils.js';
 
-export function practiceFeedback(expected, input) {
-  const goal = fold(expected);
-  const value = fold(input);
+export function practiceFeedback(expected, input, { strict = false } = {}) {
+  const goal = matchKey(expected, strict);
+  const value = matchKey(input, strict);
   const mismatch = [...value].findIndex((letter, i) => letter !== goal[i]);
   if (mismatch !== -1) {
     const letter = goal[mismatch];

@@ -1,9 +1,10 @@
 import {
   UPGRADES, RARITY, WORDS, ZOMBIE_TYPES, GUIDED, SYNERGIES, DIFFICULTY, ACHIEVEMENTS,
 } from '../data/config.js';
-import { fold } from '../core/utils.js';
+import { MAPS } from '../data/maps.js';
+import { fold, normalizeStrict } from '../core/utils.js';
 import { practiceFeedback } from '../core/practice.js';
-import { trainingReport, weakKeys } from '../core/progress.js';
+import { trainingReport, weakKeys, keyHeatmap } from '../core/progress.js';
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -63,9 +64,11 @@ export function createUI(actions) {
     lives: $('#lives'),
     score: $('#score'),
     wave: $('#wave'),
+    biome: $('#biome'),
     waveBar: $('#wave-bar'),
     waveMeter: $('#wave-meter'),
     boss: $('#boss'),
+    bossName: $('#boss-name'),
     bossBar: $('#boss-bar'),
     bossMeter: $('#boss-meter'),
     combo: $('#combo'),
@@ -141,11 +144,12 @@ export function createUI(actions) {
   $('#guided-pause').addEventListener('click', actions.pause);
   $('#guided-grenade').addEventListener('click', actions.grenade);
   const guidedInput = $('#guided-input');
+  let strictAccents = false;
   const typeGuided = () => {
-    const value = fold(guidedInput.value);
+    const value = normalizeStrict(guidedInput.value);
     guidedInput.value = '';
     for (const letter of value) {
-      if (/^[a-zñ ]$/.test(letter)) actions.type(letter);
+      if (/^[a-zñáéíóúü ]$/.test(letter)) actions.type(letter);
     }
   };
   // Con IME o tecla muerta, la letra compuesta se confirma en compositionend:
@@ -172,7 +176,7 @@ export function createUI(actions) {
   const practiceInput = $('#practice-input');
   practiceInput.addEventListener('input', () => {
     const expected = $('#practice-words').textContent;
-    const feedback = practiceFeedback(expected, practiceInput.value);
+    const feedback = practiceFeedback(expected, practiceInput.value, { strict: strictAccents });
     const status = $('#practice-status');
     practiceInput.setAttribute('aria-invalid', String(feedback.invalid));
     status.textContent = feedback.message;
@@ -294,6 +298,38 @@ export function createUI(actions) {
     return s;
   };
 
+  function renderHeatmap(container, keys) {
+    const rows = keyHeatmap(keys).map((row, rowIndex) => {
+      const line = document.createElement('div');
+      line.className = `heatmap-row heatmap-row-${rowIndex}`;
+      for (const cell of row) {
+        const key = document.createElement('span');
+        key.className = `heatmap-key tier-${cell.tier}`;
+        const label = cell.key.toUpperCase();
+        const detail = cell.total
+          ? `${label}: ${cell.accuracy} % de precisión (${cell.hits} aciertos, ${cell.misses} fallos)`
+          : `${label}: sin datos suficientes`;
+        key.setAttribute('title', detail);
+        key.setAttribute('aria-label', detail);
+        key.append(
+          span('heatmap-letter', label),
+          span('heatmap-stat', cell.tier === 'none' ? '·' : `${cell.accuracy}%`),
+        );
+        line.append(key);
+      }
+      return line;
+    });
+    const legend = document.createElement('div');
+    legend.className = 'heatmap-legend';
+    for (const [tier, text] of [['none', 'Sin datos'], ['good', '≥95 %'], ['ok', '88–94 %'], ['warn', '75–87 %'], ['bad', '<75 %']]) {
+      const item = document.createElement('span');
+      item.className = 'heatmap-legend-item';
+      item.append(span(`heatmap-swatch tier-${tier}`, ''), span('heatmap-legend-text', text));
+      legend.append(item);
+    }
+    container.replaceChildren(...rows, legend);
+  }
+
   function renderPerks(list, game, describe = false) {
     const items = Object.entries(game.perks).map(([id, level]) => {
       const up = UPGRADES[id];
@@ -353,7 +389,7 @@ export function createUI(actions) {
       const signature = `${game.wave}|${word}|${typed}|${game.misses}|${game.lives}|${game.kills}|${game.grenade}`;
       if (signature === lastGuidedState) return;
       lastGuidedState = signature;
-      const expected = target?.folded[typed];
+      const expected = target ? game.expectedWord(target)[typed] : undefined;
       const next = expected === ' ' ? 'espacio' : expected;
       $('#guided-target').textContent = target
         ? `Objetivo: ${word}. Completado: ${typed} de ${target.folded.length} caracteres.`
@@ -412,6 +448,7 @@ export function createUI(actions) {
     updateHud(game) {
       el.score.textContent = String(game.score).padStart(6, '0');
       el.wave.textContent = game.wave;
+      el.biome.textContent = MAPS[game.biome]?.name ?? '';
       fill(el.waveMeter, game.waveProgress);
       el.waveBar.setAttribute('aria-valuenow', Math.round(game.waveProgress * 100));
       el.combo.textContent = game.combo;
@@ -434,6 +471,7 @@ export function createUI(actions) {
       const boss = game.bossHealth;
       el.boss.classList.toggle('hidden', boss === null);
       if (boss !== null) {
+        el.bossName.textContent = game.bossName;
         fill(el.bossMeter, boss);
         el.bossBar.setAttribute('aria-valuenow', Math.round(boss * 100));
       }
@@ -472,9 +510,10 @@ export function createUI(actions) {
       $('#achievement-count').textContent = `${profile.unlocked.length}/${ACHIEVEMENTS.length}`;
     },
 
-    showAchievements(profile) {
+    showAchievements(profile, progress) {
       const { unlocked } = profile;
       $('#achievements-summary').textContent = `${unlocked.length} de ${ACHIEVEMENTS.length} desbloqueados`;
+      renderHeatmap($('#ach-heatmap'), progress?.keys ?? {});
       $('#achievement-list').replaceChildren(...ACHIEVEMENTS.map((a) => {
         const done = unlocked.includes(a.id);
         const li = document.createElement('li');
@@ -511,6 +550,7 @@ export function createUI(actions) {
         }
       }
       this.setMuted(settings.muted);
+      strictAccents = Boolean(settings.strictAccents);
       el.crt.classList.toggle('hidden', !settings.crt);
       el.hud.classList.toggle('no-stats', !settings.stats);
       $('#mode-description').classList.toggle('hidden', !settings.guided);
@@ -566,8 +606,10 @@ export function createUI(actions) {
 
     showGameOver(game, isRecord, prev, next) {
       $('#guided-result').classList.toggle('hidden', !game.guided);
+      $('#heatmap-details').classList.toggle('hidden', game.guided);
       $('#history-details').classList.toggle('hidden', game.guided);
       $('#history-help').classList.toggle('hidden', game.guided);
+      if (!game.guided) renderHeatmap($('#over-heatmap'), next.keys);
       el.newRecord.classList.toggle('hidden', !isRecord);
       el.final.score.textContent = game.score;
       el.final.wave.textContent = game.wave;

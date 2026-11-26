@@ -55,7 +55,9 @@ const sounds = {
   ready: sfx.ready,
   part: sfx.part,
   shift: sfx.shift,
+  summon: sfx.shift,
   loot: sfx.loot,
+  rune: sfx.perfect,
   perfect: sfx.perfect,
 };
 
@@ -139,7 +141,7 @@ function closePractice() {
 function openAchievements() {
   if (state !== 'menu') return;
   state = 'achievements';
-  ui.showAchievements(achievements);
+  ui.showAchievements(achievements, progress);
 }
 
 function closeAchievements() {
@@ -179,13 +181,14 @@ function startGame(key) {
     // Presenta cada especial la primera vez que sale para que se aprenda su color.
     spawn: (z) => {
       if (!isPickup(z)) sounds.spawn();
-      if (game?.guided || !z.type.hint || seen.has(z.kind)) return;
+      if (game?.guided || z.rune || !z.type.hint || seen.has(z.kind)) return;
       seen.add(z.kind);
       ui.banner(z.type.name.toUpperCase(), z.type.hint);
     },
     change: (_, g) => ui.updateHud(g),
-    wave: ({ wave, total, bonus, boss }, g) => {
-      const changed = renderer.setMap(mapIndex(wave)) && wave > 1;
+    wave: ({ wave, total, bonus, boss, bossVariant, biome = mapIndex(wave), biomeChanged = false }, g) => {
+      const changed = renderer.setMap(biome, { transition: biomeChanged }) && wave > 1;
+      let title = boss && bossVariant ? `OLEADA ${wave}: ${bossVariant.name.toUpperCase()}` : boss ? `OLEADA ${wave}: JEFE` : `OLEADA ${wave}`;
       let sub = `${total} zombis se acercan`;
       if (wave === 1) {
         // La primera partida enseña la regla central; después, lo que se entrena.
@@ -193,13 +196,18 @@ function startGame(key) {
         else sub = g.weak.length ? `Entrenas: ${g.weak.map(keyName).join(', ')}` : 'Escribe para disparar';
       }
       else if (progress.games === 0 && !g.guided && wave === 2) sub = 'Tab para cambiar el objetivo. Enter lanza la granada cargada';
-      else if (progress.games === 0 && !g.guided && wave === 3) sub = 'Las tildes son opcionales; la ñ cuenta';
-      else if (boss) sub = 'Se acerca una abominación';
+      else if (progress.games === 0 && !g.guided && wave === 3) {
+        sub = g.strictAccents ? 'Tildes estrictas activadas: +25 % en palabras con tilde' : 'Las tildes son opcionales; la ñ cuenta';
+      }
+      else if (boss) sub = bossVariant?.hint ?? 'Se acerca una abominación';
       else if (bonus) sub = `Superada con +${bonus}. ${total} zombis`;
-      if (changed) sub = `${MAPS[renderer.map].name}. ${sub}`;
+      if (changed) {
+        title = `${MAPS[renderer.map].name.toUpperCase()} · OLEADA ${wave}`;
+        sub = `${MAPS[renderer.map].intro} ${sub}`;
+      }
       // La sinergia recién activada ocupa el subtítulo: es lo que hay que celebrar.
       if (synergy) sub = `Sinergia ${SYNERGIES[synergy].name}. ${SYNERGIES[synergy].desc}`;
-      ui.banner(boss ? `OLEADA ${wave}: JEFE` : `OLEADA ${wave}`, sub, { synergy: Boolean(synergy) });
+      ui.banner(title, sub, { synergy: Boolean(synergy) });
       synergy = null;
       ui.updateHud(g);
       sfx.wave();
@@ -228,7 +236,11 @@ function startGame(key) {
       target[name]?.(data, g);
     },
   });
-  game = new Game(key, observed, { guided: settings.guided, weak: weakKeys(progress) });
+  game = new Game(key, observed, {
+    guided: settings.guided,
+    weak: weakKeys(progress),
+    strictAccents: settings.strictAccents,
+  });
   tracker = game.guided ? null : new AchievementTracker(achievements, game, {
     day: dayNumber(new Date()),
     onUnlock: (achievement) => {

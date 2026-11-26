@@ -79,7 +79,7 @@ test('Fénix exige pasar toda la oleada con una sola vida', () => {
 });
 
 test('abatir al jefe da Cazador de jefes y completa el Bestiario', () => {
-  const kinds = ['walker', 'brute', 'runner', 'masked', 'splitter', 'shifter'];
+  const kinds = ['walker', 'brute', 'runner', 'masked', 'splitter', 'summoner', 'shifter'];
   const { game, tracker, unlocked } = play({ profile: { kinds } });
   const boss = createZombie('boss', 'tumba', 10);
   game.zombies.push(boss);

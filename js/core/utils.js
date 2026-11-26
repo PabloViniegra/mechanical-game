@@ -12,6 +12,11 @@ export const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
 export const fold = (s) =>
   s.normalize('NFC').toLowerCase().replace(/ñ/g, '\0').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\0/g, 'ñ');
 
+// Conserva tildes, diéresis y ñ en forma compuesta minúscula (para modo tildes estrictas).
+export const normalizeStrict = (s) => s.normalize('NFC').toLowerCase();
+
+export const matchKey = (s, strict = false) => (strict ? normalizeStrict(s) : fold(s));
+
 // PRNG determinista para que el escenario no cambie al redimensionar.
 export function seeded(seed) {
   return () => {

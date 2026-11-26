@@ -10,9 +10,15 @@ export const OUTLINE = C.ink;
 export const ZOMBIE_ACCENTS = {
   masked: C.bone,
   splitter: C.sick,
+  summoner: C.salmon,
   shifter: C.cold,
   boss: C.rust,
+  boss_grave: C.rust,
+  boss_forest: C.sick,
+  boss_dunes: C.ember,
+  boss_peaks: C.cold,
   crate: C.flame,
+  rune: C.cold,
 };
 
 export const ZOMBIE_PALETTES = {
@@ -43,12 +49,39 @@ export const ZOMBIE_PALETTES = {
     h: C.night, s: C.cold, S: C.slate, e: C.flame, m: C.night, w: C.bone,
     t: C.slate, T: C.night, b: C.cold, p: C.earth, P: C.night, f: C.ink,
   },
+  // Nigromante con túnica y báculo incandescente.
+  summoner: {
+    h: C.blood, s: C.bone, S: C.dust, e: C.flame, m: C.ink, w: C.bone,
+    t: C.blood, T: C.ink, b: C.salmon, p: C.night, P: C.ink, f: C.ink,
+    r: C.earth, k: C.ember,
+  },
   boss: {
     h: C.ink, s: C.lichen, S: C.moss, e: C.flame, m: C.blood, w: C.bone,
     t: C.blood, T: C.ink, r: C.bone, b: C.rust, p: C.earth, P: C.night,
     f: C.ink, k: C.bone,
   },
+  boss_grave: {
+    h: C.night, s: C.bone, S: C.dust, e: C.flame, m: C.blood, w: C.bone,
+    t: C.slate, T: C.ink, r: C.bone, b: C.rust, p: C.earth, P: C.night,
+    f: C.ink, k: C.dust,
+  },
+  boss_forest: {
+    h: C.earth, s: C.lichen, S: C.moss, e: C.sick, m: C.blood, w: C.bone,
+    t: C.rust, T: C.blood, r: C.mud, b: C.sick, p: C.earth, P: C.night,
+    f: C.ink, k: C.bone,
+  },
+  boss_dunes: {
+    h: C.ember, s: C.bone, S: C.dust, e: C.flame, m: C.ink, w: C.bone,
+    t: C.bone, T: C.dust, r: C.earth, b: C.ember, p: C.dust, P: C.mud,
+    f: C.earth, k: C.flame,
+  },
+  boss_peaks: {
+    h: C.bone, s: C.cold, S: C.slate, e: C.flame, m: C.blood, w: C.bone,
+    t: C.bone, T: C.cold, r: C.slate, b: C.cold, p: C.slate, P: C.night,
+    f: C.ink, k: C.bone,
+  },
   crate: { k: C.mud, w: C.earth, r: C.flame },
+  rune: { k: C.slate, w: C.night, r: C.cold, e: C.bone },
 };
 
 export const WALKER = {
@@ -181,6 +214,146 @@ export const spriteSize = (rows, outline = true) => ({
   h: rows.length + (outline ? 2 : 0),
 });
 
+// Nigromante encapuchado con báculo de calavera en la mano izquierda.
+export const SUMMONER = {
+  body: [
+    '.k....hhhh....',
+    'kek..hhhhhh...',
+    '.r...hssshh...',
+    '.r...esessh...',
+    '.r...ssssSS...',
+    '.r....mwmSS...',
+    '.r.....sSS....',
+    '.r...tttttT...',
+    '.r.sstbtttTT..',
+    '.r..StttbtTT..',
+    '.r...tttttTT..',
+    '.r...tbtttTT..',
+    '.r...tttttTT..',
+    '.r..ttttttTT..',
+    '.r..ttttttTT..',
+  ],
+  legs: [
+    ['....ppp.PPP...', '...ppp...PP...', '...pp....PP...', '..fff....fff..'],
+    ['.....pppPP....', '.....ppPP.....', '.....ppPP.....', '....fffff.....'],
+    ['....pp..PPP...', '....pp...PP...', '...ppp...PP...', '..fff....fff..'],
+  ],
+};
+
+// El Enterrador (Cementerio): sombrero de copa, costillas al aire y pala al hombro.
+export const BOSS_GRAVE = {
+  body: [
+    '......hhhhhhhh.......',
+    '......hhhhhhhh.......',
+    '......hhhhhhhh.......',
+    '....hhhhhhhhhhhh.....',
+    '......ssssssshh......',
+    '......eseesssSS......',
+    '......sssssssSS......',
+    '......mwmwmwmSS......',
+    '....kttttttttttTk....',
+    '..ssstttrrtrrttTTSS..',
+    '.ssssttrttrttrtTTSSS.',
+    '.ssssttrrtrrtttTTSSS.',
+    '.SSSStttbtttttTTTSSS.',
+    '.SS..tttttbbtttTT.SS.',
+    '.ss..ttttttttttTT.ss.',
+    '.sS..ttttbttttTTT.sS.',
+    '.ww..ttttttttttTT.ww.',
+    '.....ppppppppPPPP....',
+  ],
+  legs: BOSS.legs,
+};
+
+// El Leñador (Bosque muerto): cornamenta de ramas y hacha gigante.
+export const BOSS_FOREST = {
+  body: [
+    '..h..h.........h..h..',
+    '...hh...hhhhh...hh...',
+    '....h..hhhhhhh..h....',
+    '......sssssssshh.....',
+    '......eseessssSS.....',
+    '......ssssssssSS.....',
+    '......mwmwmwmSSS.....',
+    'kk.....sssssSS.......',
+    'kkk.kttttttttttTk....',
+    'kkssstttrrtrrttTTSS..',
+    '.r.ssttrttrttrtTTSSS.',
+    '.r.ssttrrtrrtttTTSSS.',
+    '.r.SStttbtttttTTTSSS.',
+    '.r...tttttbbtttTT.SS.',
+    '.r...ttttttttttTT.ss.',
+    '.r...ttttbttttTTT.sS.',
+    '.r...ttttttttttTT.ww.',
+    '.....ppppppppPPPP....',
+  ],
+  legs: BOSS.legs,
+};
+
+// La Momia (Yermo en llamas): corona solar y vendajes con ojos ardientes.
+export const BOSS_DUNES = {
+  body: [
+    '......k..k..k........',
+    '......kkkkkkk........',
+    '.....hhhhhhhhh.......',
+    '......TTTTTTTSS......',
+    '......eTeTeTTSS......',
+    '......TTTTTTTSS......',
+    '......TTrrrTTSS......',
+    '.......TTTTTSS.......',
+    '....TTTTTTTTTTTT.....',
+    '..TTTrTTTTTTTTTTTr...',
+    '.TTTTTrTTTTTTTTTTrTT.',
+    '.TTTTTTrTTTTTTTTrTTT.',
+    '.TTTTTTTrTTTTTTrTTTT.',
+    '.TT..TTTTTbbTTTTT.TT.',
+    '.TT..TTTTTTTTTTTT.TT.',
+    '.TT..TTTTbTTTTTTT.TT.',
+    '.ww..TTTTTTTTTTTT.ww.',
+    '.....ppppppppPPPP....',
+  ],
+  legs: BOSS.legs,
+};
+
+// El Yeti (Páramo helado): cuernos de hielo y espalda maciza de nieve.
+export const BOSS_PEAKS = {
+  body: [
+    '....kk.........kk....',
+    '...kk...hhhhh...kk...',
+    '....k..hhhhhhh..k....',
+    '.....hhhhhhhhhhh.....',
+    '.....hseessssshh.....',
+    '.....hsssssssshS.....',
+    '.....hmwmwmwmshS.....',
+    '....ttttttttttttt....',
+    '..ttttttttttttttttt..',
+    '.tttttttrrtrrttTTTTT.',
+    '.ttttttrttrttrtTTTTT.',
+    '.tttttttrrtrrttTTTTT.',
+    '.TTTTtttbtttttTTTTTT.',
+    '.TT..tttttbbtttTT.TT.',
+    '.tt..ttttttttttTT.tt.',
+    '.tT..ttttbttttTTT.tT.',
+    '.ww..ttttttttttTT.ww.',
+    '.....ppppppppPPPP....',
+  ],
+  legs: BOSS.legs,
+};
+
+// Runa de conjuro: piedra tallada que flota hasta que se escribe su palabra.
+export const RUNE = {
+  body: [
+    '..kkkkk..',
+    '.kwwwwwk.',
+    'kwwerewwk',
+    'kwerrrewk',
+    'kwwerewwk',
+    '.kwwwwwk.',
+    '..kkkkk..',
+  ],
+  legs: [[], [], []],
+};
+
 // Sin piernas: la caja no anda, así que sus tres fotogramas son iguales.
 export const CRATE = {
   body: [
@@ -202,9 +375,15 @@ export const ZOMBIE_ART = {
   brute: BRUTE,
   masked: WALKER,
   splitter: BRUTE,
+  summoner: SUMMONER,
   shifter: WALKER,
   boss: BOSS,
+  boss_grave: BOSS_GRAVE,
+  boss_forest: BOSS_FOREST,
+  boss_dunes: BOSS_DUNES,
+  boss_peaks: BOSS_PEAKS,
   crate: CRATE,
+  rune: RUNE,
 };
 
 // Fuente bitmap de las etiquetas: mayúsculas de 5 px de alto, anchura variable.

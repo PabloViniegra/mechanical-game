@@ -39,6 +39,31 @@ export function keyAccuracy(hits, misses) {
   return total ? Math.round((hits / total) * 100) : null;
 }
 
+// Filas del teclado español QWERTY para el mapa de calor.
+export const KEYBOARD_ROWS = [
+  ['q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p'],
+  ['a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l', 'ñ'],
+  ['z', 'x', 'c', 'v', 'b', 'n', 'm'],
+];
+
+const HEATMAP_MIN_SAMPLES = 5;
+
+export function keyHeatmap(keys = {}) {
+  return KEYBOARD_ROWS.map((row) => row.map((key) => {
+    const [hits, misses] = keys?.[key] ?? [0, 0];
+    const total = hits + misses;
+    const accuracy = keyAccuracy(hits, misses);
+    let tier = 'none';
+    if (total >= HEATMAP_MIN_SAMPLES) {
+      if (accuracy >= 95) tier = 'good';
+      else if (accuracy >= 88) tier = 'ok';
+      else if (accuracy >= 75) tier = 'warn';
+      else tier = 'bad';
+    }
+    return { key, hits, misses, total, accuracy, tier };
+  }));
+}
+
 export function trainingReport(prev, { weak, hitKeys, missedKeys }) {
   return weak.map((key) => ({
     key,

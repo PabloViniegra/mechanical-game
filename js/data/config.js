@@ -88,18 +88,62 @@ export const DIFFICULTY_ORDER = ['facil', 'normal', 'pesadilla'];
 // anuncian la primera vez que aparece cada especial en una partida.
 export const ZOMBIE_TYPES = {
   walker: { words: 'medium', speed: 1, bonus: 1 },
-  brute: { words: 'long', speed: 0.6, bonus: 2, from: 3, step: 0.05, cap: 0.2 },
-  runner: { words: 'short', speed: 1.75, bonus: 1, from: 2, step: 0.08, cap: 0.3 },
+  brute: { words: 'long', speed: 0.6, bonus: 2, from: 3, step: 0.05, cap: 0.18 },
+  runner: { words: 'short', speed: 1.75, bonus: 1, from: 2, step: 0.08, cap: 0.26 },
   masked: { words: 'medium', speed: 0.9, bonus: 2, from: 3, step: 0.04, cap: 0.1, masked: true,
     name: 'Encapuchado', hint: 'Fíjalo para ver su palabra' },
   splitter: { words: 'medium', speed: 0.7, bonus: 2, from: 4, step: 0.04, cap: 0.1, split: 2,
     name: 'Hinchado', hint: 'Revienta en dos corredores' },
+  summoner: { words: 'long', speed: 0.45, bonus: 3, from: 5, step: 0.03, cap: 0.08, summon: 6,
+    name: 'Nigromante', hint: 'Invoca corredores hasta que lo abatas' },
   shifter: { words: 'medium', speed: 1.1, bonus: 2, from: 6, step: 0.04, cap: 0.1, shift: 5,
     name: 'Mutante', hint: 'Cambia de palabra si no le apuntas' },
   boss: { words: 'long', speed: 0.3, bonus: 3 },
   // Caja de botín (`pickup`): no avanza ni hace daño; solo caduca si no se escribe a tiempo.
   crate: { words: 'short', speed: 0, bonus: 0, pickup: true,
     name: 'Botín', hint: 'Escribe su palabra antes de que desaparezca' },
+  // Runa de conjuro (`pickup`): permanece toda la oleada hasta que se escribe su palabra.
+  rune: { words: 'short', speed: 0, bonus: 0, pickup: true,
+    name: 'Runa', hint: 'Escribe el conjuro para activarlo' },
+};
+
+// Jefes únicos por bioma: cada uno tiene nombre, sprite y mecánica propia.
+export const BOSS_VARIANTS = {
+  grave: {
+    sprite: 'boss_grave',
+    name: 'El Enterrador',
+    hint: 'Invoca corredores en cada fase',
+  },
+  forest: {
+    sprite: 'boss_forest',
+    name: 'El Leñador',
+    hint: 'Cada fallo lo hace avanzar de golpe',
+    mechanic: 'lunge',
+    lunge: 14,
+  },
+  dunes: {
+    sprite: 'boss_dunes',
+    name: 'La Momia',
+    hint: 'Sus palabras se ocultan hasta fijarla',
+    mechanic: 'masked',
+  },
+  peaks: {
+    sprite: 'boss_peaks',
+    name: 'El Yeti',
+    hint: 'Cambia de palabra si no le apuntas',
+    mechanic: 'shift',
+    shift: 6,
+  },
+};
+
+// Bonificación por activar el modo de tildes y diéresis estrictas.
+export const STRICT_ACCENTS = { bonus: 0.25 };
+
+// Conjuros activos activados por palabra (mejoras activas).
+export const RUNES = {
+  pyromancer: { word: 'fuego', letters: 2 },
+  cryomancer: { word: 'hielo', duration: 3 },
+  medic: { word: 'curar', heal: 1 },
 };
 
 // Jefe cada `every` oleadas: `parts` palabras en la primera aparición y una más
@@ -194,6 +238,18 @@ export const UPGRADES = {
     name: 'Frenesí', desc: 'Multiplicador máximo x7, pero cada fallo te resta 50 puntos.',
     max: 1, value: 2, cost: 50, rarity: 'cursed',
   },
+  pyromancer: {
+    name: 'Conjuro: Fuego', desc: 'Cada oleada aparece la runa FUEGO: escríbela para abrasar 2 letras a toda la horda.',
+    max: 1, value: 2, rarity: 'rare',
+  },
+  cryomancer: {
+    name: 'Conjuro: Hielo', desc: 'Cada oleada aparece la runa HIELO: escríbela para congelar a los zombis 3 segundos.',
+    max: 1, value: 3, rarity: 'rare',
+  },
+  medic: {
+    name: 'Conjuro: Curar', desc: 'Si te falta vida, aparece la runa CURAR cada oleada para recuperar 1 vida.',
+    max: 1, value: 1,
+  },
 };
 
 // Parejas de mejoras que, juntas, desbloquean un efecto extra. `value` es su efecto.
@@ -205,6 +261,21 @@ export const SYNERGIES = {
   nerves: { name: 'Nervios de acero', needs: ['focus', 'steady'], desc: 'Fallar ya no rompe la racha.', value: 1 },
   mercenary: {
     name: 'Mercenario', needs: ['bounty', 'bloodpact'], desc: 'Los zombis sueltan botín el doble de a menudo.', value: 2,
+  },
+  shrapnel: {
+    name: 'Metralla', needs: ['napalm', 'ricochet'], desc: 'Las bajas por granada disparan un rebote extra.', value: 1,
+  },
+  barbed: {
+    name: 'Espino vivo', needs: ['wire', 'quickfuse'], desc: 'Los zombis que caen en el alambre cargan la granada un 25 %.', value: 0.25,
+  },
+  executioner: {
+    name: 'Verdugo', needs: ['autoload', 'bounty'], desc: 'Las bajas rematadas por cargador automático dan +30 % de puntos.', value: 0.3,
+  },
+  martyr: {
+    name: 'Mártir', needs: ['phoenix', 'adrenaline'], desc: 'Al revivir, desatas una onda que arranca 2 letras a la horda.', value: 2,
+  },
+  archmage: {
+    name: 'Archimago', needs: ['pyromancer', 'cryomancer'], desc: 'Lanzar un conjuro carga la granada un 50 %.', value: 0.5,
   },
 };
 
@@ -220,7 +291,7 @@ export const UPGRADE_CHOICES = 3;
 // En modo guiado manda la precisión, no el tiempo de lectura del objetivo.
 export const GUIDED = {
   missesPerLife: 3,
-  unavailableUpgrades: ['frost', 'heavy', 'wire', 'scope', 'flare', 'adrenaline', 'bloodpact'],
+  unavailableUpgrades: ['frost', 'heavy', 'wire', 'scope', 'flare', 'adrenaline', 'bloodpact', 'pyromancer', 'cryomancer', 'medic'],
 };
 
 export const RECORD_KEY = 'teclado-zombie-record';
@@ -237,6 +308,7 @@ export const DEFAULT_SETTINGS = {
   crt: false,
   stats: true,
   guided: false,
+  strictAccents: false,
   difficulty: 'normal',
 };
 

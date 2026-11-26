@@ -33,7 +33,7 @@
           <span id="score" class="hud-value">000000</span>
         </div>
         <div class="hud-block">
-          <span class="hud-label">Oleada <span id="wave">1</span></span>
+          <span class="hud-label">Oleada <span id="wave">1</span> · <span id="biome">Cementerio</span></span>
           <div id="wave-bar" class="meter" role="progressbar" aria-label="Progreso de la oleada"
                aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
             <div id="wave-meter" class="meter-fill"></div>
@@ -65,7 +65,7 @@
       </div>
 
       <div id="boss" class="boss hidden">
-        <span class="boss-name">Jefe</span>
+        <span id="boss-name" class="boss-name">Jefe</span>
         <div id="boss-bar" class="meter boss-meter" role="progressbar" aria-label="Vida del jefe"
              aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
           <div id="boss-meter" class="meter-fill boss-fill"></div>
@@ -188,6 +188,10 @@
           <button type="button" class="option toggle" data-option="stats" aria-pressed="false">
             <span>Precisión y palabras por minuto (PPM) en el marcador</span><span class="option-value" aria-hidden="true"></span>
           </button>
+          <button type="button" class="option toggle" data-option="strictAccents" aria-pressed="false" aria-describedby="strict-option-help">
+            <span>Tildes y diéresis estrictas</span><span class="option-value" aria-hidden="true"></span>
+          </button>
+          <p id="strict-option-help" class="option-help">Exige escribir á, é, í, ó, ú y ü tal cual; +25 % de puntos en palabras con tilde o diéresis.</p>
           <button type="button" class="option toggle" data-option="guided" aria-pressed="false" aria-describedby="guided-option-help">
             <span>Modo guiado en la próxima partida</span><span class="option-value" aria-hidden="true"></span>
           </button>
@@ -220,6 +224,10 @@
           <button type="button" class="item" id="achievements-back" data-autofocus><span class="item-name">Volver</span></button>
         </div>
         <p class="hint"><kbd>Esc</kbd> para volver · No cuentan en el modo guiado</p>
+        <details class="help" id="ach-heatmap-details">
+          <summary>Mapa de calor del teclado</summary>
+          <div id="ach-heatmap" class="heatmap" role="group" aria-label="Mapa de calor del teclado QWERTY"></div>
+        </details>
         <ul id="achievement-list" class="achievement-list"></ul>
       </div>
     </section>
@@ -261,6 +269,10 @@
           <button type="button" class="item" id="menu"><span class="item-name">Menú</span></button>
         </div>
         <p class="hint"><kbd>Enter</kbd> activa la opción enfocada · <kbd>Esc</kbd> menú</p>
+        <details class="help" id="heatmap-details" open>
+          <summary>Mapa de calor del teclado</summary>
+          <div id="over-heatmap" class="heatmap" role="group" aria-label="Mapa de calor del teclado QWERTY"></div>
+        </details>
         <details class="help" id="final-details">
           <summary>Detalles de la partida</summary>
           <dl class="summary">

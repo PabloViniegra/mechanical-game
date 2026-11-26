@@ -6,6 +6,8 @@ import { BOSS } from './config.js';
 export const MAPS = [
   {
     name: 'Cementerio',
+    boss: 'grave',
+    intro: 'Las lápidas se abren bajo la luna.',
     sky: [C.ink, C.night, C.slate],
     ground: [C.slate, C.night, C.ink],
     silhouette: C.ink,
@@ -18,6 +20,8 @@ export const MAPS = [
   },
   {
     name: 'Bosque muerto',
+    boss: 'forest',
+    intro: 'Dejas atrás el cementerio. La niebla se espesa.',
     sky: [C.ink, C.night, C.moss],
     ground: [C.moss, C.night, C.ink],
     silhouette: C.ink,
@@ -30,6 +34,8 @@ export const MAPS = [
   },
   {
     name: 'Yermo en llamas',
+    boss: 'dunes',
+    intro: 'El aire arde entre las dunas de ceniza.',
     sky: [C.blood, C.earth, C.ember],
     ground: [C.mud, C.earth, C.ink],
     silhouette: C.ink,
@@ -42,6 +48,8 @@ export const MAPS = [
   },
   {
     name: 'Páramo helado',
+    boss: 'peaks',
+    intro: 'El frío congela el teclado hasta el hueso.',
     sky: [C.ink, C.night, C.cold],
     ground: [C.cold, C.slate, C.night],
     silhouette: C.night,

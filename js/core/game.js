@@ -1,8 +1,9 @@
 import {
-  DIFFICULTY, WORDS, ZOMBIE_TYPES, CROSS_TIME, COMBO_STEP, MAX_MULTIPLIER, BOSS, GRENADE,
+  DIFFICULTY, WORDS, ZOMBIE_TYPES, CROSS_TIME, COMBO_STEP, MAX_MULTIPLIER, BOSS, BOSS_VARIANTS, GRENADE,
   PHRASE_WAVE, PHRASE_CHANCE, UPGRADES, UPGRADE_CHOICES, RARITY, WAVES, GUIDED,
-  SYNERGIES, LOOT, PERFECT, WEAK_KEYS,
+  SYNERGIES, LOOT, PERFECT, WEAK_KEYS, STRICT_ACCENTS, RUNES,
 } from '../data/config.js';
+import { MAPS, mapIndex } from '../data/maps.js';
 import { PALETTE as C, BLOOD, GORE } from '../data/palette.js';
 import { view, gunTip } from './view.js';
 import { Effects } from './effects.js';
@@ -10,18 +11,21 @@ import {
   createZombie, pickKind, pickWord, makePhrase, updateZombie, footY, chestY, reachedBarricade, isPickup,
   rescaleZombies,
 } from './zombie.js';
-import { rand, clamp, fold, pick, pickWeighted } from './utils.js';
+import { rand, clamp, fold, normalizeStrict, matchKey, pick, pickWeighted } from './utils.js';
 
 const SPLINTERS = [C.mud, C.earth, C.rust];
 const FIRE = [C.ember, C.flame, C.bone, C.slate];
+const FROST = [C.cold, C.bone, C.slate];
+const SUMMON_SPARKS = [C.salmon, C.flame, C.blood];
 
 // Lógica de una partida, sin DOM ni audio. Notifica con `emit`; la lista de
 // eventos se mantiene en AGENTS.md.
 // `weak` son las letras débiles del jugador: salen más y puntúan más.
 export class Game {
-  constructor(diffKey, events = {}, { guided = false, weak = [] } = {}) {
+  constructor(diffKey, events = {}, { guided = false, weak = [], strictAccents = false } = {}) {
     this.diffKey = diffKey;
     this.guided = guided;
+    this.strictAccents = strictAccents;
     this.weak = guided ? [] : weak;
     // Palabras de cada lista con alguna letra débil; no cambian en toda la partida.
     this.weakWords = Object.fromEntries(Object.entries(WORDS).map(([size, list]) =>
@@ -33,6 +37,7 @@ export class Game {
     this.lives = this.diff.lives;
     this.score = 0;
     this.wave = 0;
+    this.biome = 0;
     this.combo = 0;
     this.maxCombo = 0;
     this.hits = 0;
@@ -57,6 +62,9 @@ export class Game {
     this.hurtFlash = 0;
     this.missFlash = 0;
     this.muzzle = 0;
+    this.freezeT = 0;
+    this.inGrenade = false;
+    this.autoloadKill = null;
     this.over = false;
     this.perks = {};
     this.offer = null;
@@ -107,11 +115,24 @@ export class Game {
     return this.waveTotal ? this.waveDone / this.waveTotal : 0;
   }
 
+  // Jefe vivo en pantalla, si hay alguno.
+  get boss() {
+    return this.zombies.find((o) => o.parts && !o.dead) ?? null;
+  }
+
+  get bossName() {
+    return this.boss?.bossName ?? 'Jefe';
+  }
+
   // Vida del jefe en pantalla (0–1), contando letras ya escritas; null si no hay.
   get bossHealth() {
-    const z = this.zombies.find((o) => o.parts && !o.dead);
+    const z = this.boss;
     if (!z) return null;
     return (z.parts.length - z.part - z.typed / z.folded.length) / z.parts.length;
+  }
+
+  expectedWord(z) {
+    return this.strictAccents ? z.strict : z.folded;
   }
 
   level(id) {
@@ -155,17 +176,44 @@ export class Game {
 
   nextWave(bonus) {
     this.wave++;
+    const prevBiome = this.biome;
+    this.biome = mapIndex(this.wave);
+    const biomeChanged = this.wave > 1 && this.biome !== prevBiome;
     this.bossPending = this.wave % BOSS.every === 0;
     const total = Math.round((WAVES.size + this.wave * WAVES.perWave) * (1 + this.curse('gravedigger')));
     // En la oleada del jefe le acompaña la mitad de la horda.
     this.toSpawn = this.waveTotal = this.bossPending ? 1 + Math.floor(total / 2) : total;
     this.waveDone = 0;
     this.clean = true;
+    this.freezeT = 0;
     this.spawnTimer = this.guided ? 0 : WAVES.firstSpawn;
     this.wireLeft = this.perk('wire');
     this.lives = Math.min(this.maxLives, this.lives + this.perk('gravedigger'));
     if (this.level('quickfuse')) this.charge(1);
-    this.emit('wave', { wave: this.wave, total: this.waveTotal, bonus, boss: this.bossPending });
+    this.spawnRunes();
+    const bossVariant = this.bossPending ? BOSS_VARIANTS[MAPS[this.biome].boss] : null;
+    this.emit('wave', {
+      wave: this.wave, total: this.waveTotal, bonus, boss: this.bossPending,
+      bossVariant, biome: this.biome, biomeChanged,
+    });
+  }
+
+  // Las runas de conjuros permanecen disponibles toda la oleada hasta que se escriben.
+  spawnRunes() {
+    if (this.guided) return;
+    const active = [];
+    if (this.level('pyromancer')) active.push('pyromancer');
+    if (this.level('cryomancer')) active.push('cryomancer');
+    if (this.level('medic') && this.lives < this.maxLives) active.push('medic');
+    active.forEach((id, i) => {
+      const z = createZombie('rune', RUNES[id].word, 0);
+      z.rune = id;
+      z.lifeT = Infinity;
+      z.x = clamp(view.w - 28, view.barricadeX + 36, view.w - 20);
+      z.lane = active.length === 1 ? 0.15 : 0.12 + (i / (active.length - 1)) * 0.76;
+      this.zombies.push(z);
+      this.emit('spawn', z);
+    });
   }
 
   speedFor(kind) {
@@ -207,24 +255,36 @@ export class Game {
     return weak.length && Math.random() < WEAK_KEYS.chance ? weak : WORDS[size];
   }
 
-  // El jefe alterna frases y palabras largas; cada aparición trae una más.
+  // El jefe alterna frases y palabras largas; cada aparición trae una más y
+  // adopta la variante, sprite y mecánica propia del bioma actual.
   spawnBoss() {
     const count = BOSS.parts + Math.floor(this.wave / BOSS.every) - 1;
     const parts = Array.from({ length: count }, (_, i) =>
       (i % 2 ? pickWord(WORDS.long, this.zombies) : makePhrase(this.zombies)));
+    const variant = BOSS_VARIANTS[MAPS[this.biome].boss] ?? BOSS_VARIANTS.grave;
     const z = createZombie('boss', parts[0], this.speedFor('boss'));
     z.parts = parts;
     z.part = 0;
     z.lane = 0.5;
+    z.sprite = variant.sprite;
+    z.bossName = variant.name;
+    z.bossMechanic = variant.mechanic;
+    z.bossVariant = variant;
+    if (variant.mechanic === 'masked' && !this.guided) z.masked = true;
+    if (variant.mechanic === 'shift') {
+      z.bossShift = variant.shift;
+      z.shiftT = variant.shift;
+    }
     this.place(z);
     this.zombies.push(z);
     this.emit('spawn', z);
   }
 
-  // Recibe un carácter ya normalizado (sin tildes, en minúscula). El espacio
-  // solo cuenta dentro de una frase: fuera de ella no es un fallo.
+  // Recibe un carácter; se normaliza según `strictAccents`. El espacio solo
+  // cuenta dentro de una frase: fuera de ella no es un fallo.
   type(c) {
     if (this.over || this.offer) return;
+    const ch = matchKey(c, this.strictAccents);
     if (this.guided) {
       this.selectGuidedTarget();
       if (!this.target) return;
@@ -233,18 +293,19 @@ export class Game {
     if (!z) {
       // Rebotes y granadas pueden dejar palabras empezadas: se fija por la siguiente letra.
       for (const cand of this.zombies) {
-        if (!cand.dead && cand.folded[cand.typed] === c && (!z || cand.x < z.x)) z = cand;
+        if (!cand.dead && this.expectedWord(cand)[cand.typed] === ch && (!z || cand.x < z.x)) z = cand;
       }
       // Sin nada a lo que disparar, una tecla suelta no es un error.
-      if (!z) return c === ' ' || !this.zombies.some((o) => !o.dead && !o.gone) ? undefined : this.miss(null, c);
+      if (!z) return ch === ' ' || !this.zombies.some((o) => !o.dead && !o.gone) ? undefined : this.miss(null, ch);
       this.target = z;
       this.emit('lock', z);
     }
-    if (z.folded[z.typed] !== c) return c === ' ' ? undefined : this.miss(z, c);
+    if (this.expectedWord(z)[z.typed] !== ch) return ch === ' ' ? undefined : this.miss(z, ch);
 
-    this.hitKeys[c] = (this.hitKeys[c] ?? 0) + 1;
+    const baseKey = fold(ch);
+    this.hitKeys[baseKey] = (this.hitKeys[baseKey] ?? 0) + 1;
     // El premio por letra débil exige teclearla, no que la arranque un rebote.
-    if (this.weak.includes(c)) z.weakTyped = true;
+    if (this.weak.includes(baseKey)) z.weakTyped = true;
     z.typed++;
     z.keyed++;
     this.hits++;
@@ -253,7 +314,9 @@ export class Game {
     this.shoot(z);
     if (this.finished(z)) {
       this.typedOut = { zombie: z, word: z.folded, keyed: z.keyed };
+      this.autoloadKill = this.level('autoload') > 0 && z.typed < z.folded.length ? z : null;
       this.complete(z);
+      this.autoloadKill = null;
       this.typedOut = null;
     }
     if (this.guided) this.selectGuidedTarget();
@@ -284,9 +347,10 @@ export class Game {
     return z.typed >= z.folded.length - this.perk('autoload');
   }
 
-  // Palabra terminada: la caja se recoge, el jefe pasa a la siguiente y el resto muere.
+  // Palabra terminada: la caja se recoge, la runa se conjura, el jefe pasa de fase y el resto muere.
   complete(z) {
     if (z.loot) this.collect(z);
+    else if (z.rune) this.castRune(z);
     else if (z.parts && z.part < z.parts.length - 1) this.nextPart(z);
     else this.kill(z);
   }
@@ -302,8 +366,13 @@ export class Game {
     if (z) {
       z.shake = 0.25;
       z.wrong = c;
-      const key = z.folded[z.typed];
+      const key = fold(this.expectedWord(z)[z.typed]);
       this.missedKeys[key] = (this.missedKeys[key] ?? 0) + 1;
+      // El Leñador embiste hacia la barricada con cada fallo.
+      if (!this.guided && z.bossMechanic === 'lunge') {
+        z.x = Math.max(view.barricadeX + z.w / 2 + 4, z.x - z.bossVariant.lunge);
+        this.shake = Math.max(this.shake, 0.2);
+      }
     }
     this.emit('miss', z);
     if (this.guided && z && ++this.guidedMisses === GUIDED.missesPerLife) {
@@ -344,7 +413,10 @@ export class Game {
   }
 
   award(z) {
-    const gain = 1 + this.perk('bounty') + this.perk('bloodpact') + (z.weakTyped ? WEAK_KEYS.bonus : 0);
+    const strictBonus = this.strictAccents && z.folded !== z.strict ? STRICT_ACCENTS.bonus : 0;
+    const execBonus = this.autoloadKill === z ? this.synergy('executioner') : 0;
+    const gain = 1 + this.perk('bounty') + this.perk('bloodpact')
+      + (z.weakTyped ? WEAK_KEYS.bonus : 0) + strictBonus + execBonus;
     const points = Math.round(z.word.length * 10 * this.multiplier * z.type.bonus * gain);
     this.score += points;
     this.effects.text(z.x, footY(z) - z.h - 4, `+${points}`, C.flame);
@@ -356,9 +428,12 @@ export class Game {
     z.part++;
     z.word = z.parts[z.part];
     z.folded = fold(z.word);
+    z.strict = normalizeStrict(z.word);
     z.typed = 0;
     z.keyed = 0;
     z.weakTyped = false;
+    if (z.bossMechanic === 'masked' && !this.guided) z.masked = true;
+    if (z.bossMechanic === 'shift') z.shiftT = z.bossShift;
     this.pushBack(z, BOSS.push);
     // Furia lineal: la velocidad base crece `rage` por palabra, no se compone.
     z.speed *= (1 + BOSS.rage * z.part) / (1 + BOSS.rage * (z.part - 1));
@@ -433,6 +508,34 @@ export class Game {
     this.emit('loot', z);
   }
 
+  castRune(z) {
+    z.dead = true;
+    if (this.target === z) this.target = null;
+    const id = z.rune;
+    if (id === 'pyromancer') {
+      this.shake = 0.3;
+      this.effects.text(z.x, footY(z) - z.h - 4, 'FUEGO', C.ember);
+      for (const h of this.hostiles) {
+        if (h.dead) continue;
+        this.effects.burst(h.x, chestY(h), { count: 12, colors: FIRE, force: 65, floorY: footY(h), stay: 1 });
+        this.pushBack(h, 6);
+        this.chip(h, RUNES.pyromancer.letters);
+      }
+    } else if (id === 'cryomancer') {
+      this.freezeT = Math.max(this.freezeT, RUNES.cryomancer.duration);
+      this.effects.text(z.x, footY(z) - z.h - 4, 'HIELO', C.cold);
+      for (const h of this.hostiles) {
+        this.effects.burst(h.x, chestY(h), { count: 10, colors: FROST, force: 45, floorY: footY(h), stay: 1.5 });
+      }
+    } else if (id === 'medic') {
+      this.lives = Math.min(this.maxLives, this.lives + RUNES.medic.heal);
+      this.effects.text(z.x, footY(z) - z.h - 4, '+1 VIDA', C.sick);
+      this.effects.burst(z.x, chestY(z), { count: 14, colors: FROST, force: 50, floorY: footY(z), stay: 2 });
+    }
+    if (this.synergy('archmage')) this.charge(this.synergy('archmage'));
+    this.emit('rune', z);
+  }
+
   // Suelta `n` corredores desde el zombi; nunca encima de la barricada.
   // `reserved` son palabras aún por salir del jefe: sus iniciales deben seguir libres.
   // `gap` es la distancia mínima a la barricada.
@@ -451,11 +554,12 @@ export class Game {
 
   // Arranca la siguiente letra a los zombis más cercanos al abatido.
   ricochet(from) {
+    const extra = this.inGrenade && this.synergy('shrapnel') ? 1 : 0;
     const near = this.hostiles
       // No toca el objetivo fijado para no mover la letra que el jugador espera.
       .filter((z) => z !== this.target)
       .sort((a, b) => Math.abs(a.x - from.x) - Math.abs(b.x - from.x))
-      .slice(0, this.perk('ricochet'));
+      .slice(0, this.perk('ricochet') + extra);
     for (const z of near) {
       if (z.dead) continue; // abatido por un rebote anterior en cadena
       this.effects.tracer(from.x, chestY(from), z.x, chestY(z));
@@ -470,12 +574,14 @@ export class Game {
     this.shake = 0.4;
     const before = this.kills;
     const letters = GRENADE.letters + this.perk('napalm');
+    this.inGrenade = true;
     for (const z of this.hostiles) {
       if (z.dead) continue; // abatido en cadena por un rebote
       this.effects.burst(z.x, chestY(z), { count: 14, colors: FIRE, force: 70, floorY: footY(z), stay: 1 });
       this.pushBack(z, GRENADE.push);
       this.chip(z, letters);
     }
+    this.inGrenade = false;
     this.emit('grenade', this.kills - before);
     if (this.guided) this.selectGuidedTarget();
     this.emit('change');
@@ -485,10 +591,12 @@ export class Game {
   shift(z) {
     z.word = pickWord(WORDS[z.type.words], this.zombies.filter((o) => o !== z));
     z.folded = fold(z.word);
+    z.strict = normalizeStrict(z.word);
+    if (z.parts) z.parts[z.part] = z.word;
     z.typed = 0;
     z.keyed = 0;
     z.weakTyped = false;
-    z.shiftT = z.type.shift;
+    z.shiftT = z.bossShift ?? z.type.shift;
     z.hit = 0.15;
     this.emit('shift', z);
   }
@@ -497,6 +605,7 @@ export class Game {
     const boss = Boolean(z.parts);
     if (!boss && this.wireLeft > 0) {
       this.wireLeft--;
+      if (this.synergy('barbed')) this.charge(this.synergy('barbed'));
       this.kill(z);
       return;
     }
@@ -523,6 +632,13 @@ export class Game {
     if (this.lives <= 0 && this.level('phoenix') && !this.revived) {
       this.revived = true;
       this.lives = Math.min(this.maxLives, this.perk('phoenix'));
+      if (this.synergy('martyr')) {
+        for (const h of this.hostiles) {
+          if (h.dead) continue;
+          this.effects.burst(h.x, chestY(h), { count: 12, colors: FIRE, force: 70, floorY: footY(h), stay: 1 });
+          this.chip(h, this.synergy('martyr'));
+        }
+      }
       this.emit('revive');
     }
     this.emit('change');
@@ -537,6 +653,7 @@ export class Game {
     this.hurtFlash = Math.max(0, this.hurtFlash - dt);
     this.missFlash = Math.max(0, this.missFlash - dt);
     this.muzzle = Math.max(0, this.muzzle - dt);
+    this.freezeT = Math.max(0, this.freezeT - dt);
     this.effects.update(dt);
     // Tras perder solo se terminan las animaciones en curso.
     if (this.over) {
@@ -547,7 +664,7 @@ export class Game {
     if (this.offer) return;
 
     this.time += dt;
-    if (this.toSpawn > 0 && (!this.guided || !this.zombies.some((z) => !z.dead && !z.gone))) {
+    if (this.toSpawn > 0 && (!this.guided || !this.zombies.some((z) => !z.dead && !z.gone && !z.rune))) {
       this.spawnTimer -= dt;
       if (this.spawnTimer <= 0) {
         this.spawn();
@@ -562,14 +679,25 @@ export class Game {
       updateZombie(z, dt, this.guided ? 0 : this.pace(z));
       if (isPickup(z)) {
         // Fijada no caduca: si no, las letras que faltan contarían como fallos.
-        if (!z.dead && z !== this.target) z.lifeT = Math.max(0, z.lifeT - dt);
+        if (!z.dead && z !== this.target && Number.isFinite(z.lifeT)) z.lifeT = Math.max(0, z.lifeT - dt);
         if (z.lifeT === 0) this.expire(z);
         continue;
       }
-      // El mutante solo cambia mientras nadie le apunta.
-      if (!this.guided && z.type.shift && !z.dead && z !== this.target) {
+      // El mutante y El Yeti cambian de palabra mientras nadie les apunta.
+      if (!this.guided && (z.type.shift || z.bossShift) && !z.dead && z !== this.target && this.freezeT <= 0) {
         z.shiftT = Math.max(0, z.shiftT - dt);
         if (z.shiftT === 0) this.shift(z);
+      }
+      // El Nigromante invoca un corredor cada vez que termina su conjuro.
+      if (!this.guided && z.type.summon && !z.dead && this.freezeT <= 0) {
+        z.summonT = Math.max(0, z.summonT - dt);
+        if (z.summonT === 0) {
+          z.summonT = z.type.summon;
+          z.hit = 0.15;
+          this.effects.burst(z.x, chestY(z), { count: 10, colors: SUMMON_SPARKS, force: 55, floorY: footY(z), stay: 1.5 });
+          this.release(z, 1, { gap: 50 });
+          this.emit('summon', z);
+        }
       }
       if (!this.guided && !z.dead && reachedBarricade(z)) this.breach(z);
       if (this.over) return;
@@ -599,6 +727,7 @@ export class Game {
 
   // Ralentización de mejoras que dependen del momento, no de la aparición.
   pace(z) {
+    if (this.freezeT > 0) return 0;
     const locked = z === this.target;
     const scope = locked ? this.perk('scope') : 0;
     const absolute = locked ? this.synergy('absolute') : 0;

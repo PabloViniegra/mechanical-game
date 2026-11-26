@@ -1,4 +1,4 @@
-import { fold } from '../core/utils.js';
+import { normalizeStrict } from '../core/utils.js';
 
 // Traduce el teclado en acciones según el estado actual del juego.
 export function bindKeyboard({ getState, onChar, onEscape, onDigit, onGrenade, onRelease, onOptions, onAchievements }) {
@@ -55,6 +55,6 @@ export function bindKeyboard({ getState, onChar, onEscape, onDigit, onGrenade, o
     // 'Dead' (tecla muerta de tildes) y otras teclas especiales tienen nombres largos.
     if (e.ctrlKey || e.metaKey || e.altKey || e.key.length !== 1) return;
     e.preventDefault();
-    onChar(fold(e.key));
+    onChar(normalizeStrict(e.key));
   });
 }

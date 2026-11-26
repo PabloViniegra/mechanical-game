@@ -942,6 +942,76 @@ kbd {
   100% { opacity: 0; }
 }
 
+/* Mapa de calor del teclado QWERTY en pixel art */
+.heatmap {
+  display: grid;
+  gap: calc(var(--u) * 1.5);
+  margin-top: calc(var(--u) * 2);
+}
+
+.heatmap-row {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: var(--u);
+}
+
+.heatmap-row-1 { padding-left: calc(var(--u) * 2); }
+.heatmap-row-2 { padding-left: calc(var(--u) * 5); }
+
+.heatmap-key {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--u) * 0.5);
+  padding: calc(var(--u) * 1.5) calc(var(--u) * 0.5);
+  border: calc(var(--u) * 0.5) solid var(--slate);
+  background: var(--night);
+  color: var(--dust);
+  box-shadow: 0 calc(var(--u) * 0.5) 0 var(--ink);
+}
+
+.heatmap-letter {
+  font-family: var(--pixel);
+  font-size: var(--fs-s);
+  line-height: 1;
+}
+
+.heatmap-stat {
+  font-family: var(--body);
+  font-size: calc(var(--u) * 4);
+  line-height: 1;
+}
+
+.heatmap-key.tier-none, .heatmap-swatch.tier-none { background: var(--night); border-color: var(--slate); color: var(--dust); }
+.heatmap-key.tier-good, .heatmap-swatch.tier-good { background: var(--moss); border-color: var(--lichen); color: var(--bone); }
+.heatmap-key.tier-ok, .heatmap-swatch.tier-ok { background: var(--slate); border-color: var(--sick); color: var(--bone); }
+.heatmap-key.tier-warn, .heatmap-swatch.tier-warn { background: var(--earth); border-color: var(--ember); color: var(--ember); }
+.heatmap-key.tier-bad, .heatmap-swatch.tier-bad { background: var(--blood); border-color: var(--salmon); color: var(--salmon); }
+
+.heatmap-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--u) * 2) calc(var(--u) * 3);
+  margin-top: var(--u);
+  color: var(--dust);
+}
+
+.heatmap-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--u);
+}
+
+.heatmap-swatch {
+  display: inline-block;
+  width: calc(var(--u) * 3);
+  height: calc(var(--u) * 3);
+  border: calc(var(--u) * 0.5) solid var(--slate);
+}
+
 @media (max-width: 860px) {
   .hud { grid-template-columns: auto 1fr; }
   .hud-center { justify-content: flex-end; }

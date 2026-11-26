@@ -36,6 +36,7 @@ export class Renderer {
     this.bctx = this.buffer.getContext('2d');
     this.bg = document.createElement('canvas');
     this.map = 0;
+    this.mapFadeAt = -1;
     this.shakeStep = -1;
     this.shakeDir = [0, 0];
     const motion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -55,10 +56,11 @@ export class Renderer {
     paintBackground(this.bg, MAPS[this.map]);
   }
 
-  setMap(index) {
+  setMap(index, { transition = false } = {}) {
     if (index === this.map) return false;
     this.map = index;
     paintBackground(this.bg, MAPS[index]);
+    if (transition) this.mapFadeAt = null; // se fija en el siguiente render con el tiempo `t`
     return true;
   }
 
@@ -67,7 +69,7 @@ export class Renderer {
     return view.scale / this.dpr;
   }
 
-  // scene: { zombies, effects, target, lives, maxLives, shake, hurtFlash, missFlash, muzzle, weak }
+  // scene: { zombies, effects, target, lives, maxLives, shake, hurtFlash, missFlash, muzzle, freezeT, weak }
   // `hudHeight` (px CSS) es la franja opaca de arriba donde no caben etiquetas.
   render(scene, t, { labels = false, shake = true, hudHeight = 0 } = {}) {
     const b = this.bctx;
@@ -161,7 +163,7 @@ export class Renderer {
   }
 
   drawZombie(b, z) {
-    const spr = SPRITES.zombies[z.kind];
+    const spr = SPRITES.zombies[z.sprite ?? z.kind];
     const f = frameIndex(z);
     const flash = !this.reducedMotion && (z.hit > 0 || (z.dead && z.deathT < 0.1));
     const img = flash ? spr.flash[f] : spr.frames[f];
@@ -280,7 +282,7 @@ export class Renderer {
 
     const danger = !isPickup(z) && z.x < view.barricadeX + (view.w - view.barricadeX) * 0.22;
     const blink = this.reducedMotion || Math.floor(t * 6) % 2 === 0;
-    const accent = ZOMBIE_ACCENTS[z.kind];
+    const accent = ZOMBIE_ACCENTS[z.sprite ?? z.kind];
     let border = accent ?? COLORS.boxBorder;
     if (isTarget) border = COLORS.target;
     else if (danger && blink) border = COLORS.danger;
@@ -309,12 +311,18 @@ export class Renderer {
     // Mientras tiembla, la tecla pulsada por error asoma junto a la que tocaba.
     if (isTarget && z.shake > 0 && z.wrong && z.wrong !== ' ') this.drawWrongKey(b, z.wrong, x, y, boxW, boxH);
     if (z.parts) this.drawBossBar(b, z, x, y, boxW);
-    // Cuenta atrás del mutante: la barra se vacía hasta que cambia de palabra.
-    if (z.type.shift && !isTarget) {
+    // Cuenta atrás del mutante y de El Yeti: la barra se vacía hasta cambiar de palabra.
+    const shiftTotal = z.bossShift ?? z.type.shift;
+    if (shiftTotal && !isTarget) {
       b.fillStyle = accent;
-      b.fillRect(x, y + boxH + 1, Math.round(boxW * (z.shiftT / z.type.shift)), 1);
+      b.fillRect(x, y + boxH + 1, Math.round(boxW * (z.shiftT / shiftTotal)), 1);
     }
-    if (isPickup(z)) {
+    // Cuenta atrás del Nigromante hasta invocar un corredor.
+    if (z.type.summon) {
+      b.fillStyle = accent;
+      b.fillRect(x, y + boxH + 1, Math.round(boxW * (z.summonT / z.type.summon)), 1);
+    }
+    if (isPickup(z) && Number.isFinite(z.lifeT)) {
       b.fillStyle = accent;
       b.fillRect(x, y + boxH + 1, Math.round(boxW * (z.lifeT / LOOT.life)), 1);
     }
@@ -359,6 +367,24 @@ export class Renderer {
   }
 
   drawFlashes(b, scene, t) {
+    if (this.mapFadeAt === null) this.mapFadeAt = t;
+    if (!this.reducedMotion && this.mapFadeAt >= 0) {
+      const elapsed = t - this.mapFadeAt;
+      if (elapsed < 0.5) {
+        b.fillStyle = ditherPattern(b, C.ink, 1 - elapsed / 0.5);
+        b.fillRect(0, 0, view.w, view.h);
+      } else {
+        this.mapFadeAt = -1;
+      }
+    }
+    if (scene.freezeT > 0) {
+      const { w, h } = view;
+      b.fillStyle = ditherPattern(b, C.cold, 0.25);
+      b.fillRect(0, 0, w, 4);
+      b.fillRect(0, h - 4, w, 4);
+      b.fillRect(0, 4, 4, h - 8);
+      b.fillRect(w - 4, 4, 4, h - 8);
+    }
     if (scene.lives === 1) this.drawVignette(b, t);
     if (scene.hurtFlash > 0 && !this.reducedMotion) {
       b.fillStyle = ditherPattern(b, C.rust, scene.hurtFlash * 1.5);
